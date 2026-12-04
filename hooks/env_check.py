@@ -64,13 +64,17 @@ M = {
                    "runs Codex — this uses your limit or money; if you mind, say 'turn the memory check off' "
                    "and the rest stays. If you want none of this, say so and I will stop reminding — here and"
                    " in other programs."),
-    "codex_how_trusted": ("набери `/hooks`, одобри то, что относится к этому проекту, и перезапусти Codex",
-                         "type `/hooks`, approve what belongs to this project and restart Codex"),
+    "codex_how_trusted": ("в терминале набери `/hooks`, в приложении Codex или расширении для редактора открой настройки, "
+                         "раздел «Хуки» / «Hooks», — одобри то, что относится к этому проекту, и перезапусти Codex",
+                         "in the terminal type `/hooks`, in the Codex app or the editor extension open the settings, the "
+                         "\"Hooks\" section — approve what belongs to this project and restart Codex"),
     "codex_how_untrusted": ("сначала доверь эту папку (Codex спрашивает при открытии — выбери «Trust and "
-                           "continue», не «Open restricted»), затем набери `/hooks`, одобри то, что относится"
+                           "continue», не «Open restricted»), затем в терминале набери `/hooks`, в приложении Codex или "
+                           "расширении для редактора открой настройки, раздел «Хуки» / «Hooks», — одобри то, что относится"
                            " к этому проекту, и перезапусти Codex",
                            "first trust this folder (Codex asks when it opens — choose \"Trust and continue\", "
-                           "not \"Open restricted\"), then type `/hooks`, approve what belongs to this project "
+                           "not \"Open restricted\"), then in the terminal type `/hooks`, in the Codex app or the editor "
+                           "extension open the settings, the \"Hooks\" section — approve what belongs to this project "
                            "and restart Codex"),
     "codex_restart": ("если настройки Codex меняли недавно — перезапусти Codex: до перезапуска он читает старые настройки.",
                       "if Codex's settings were changed recently, restart Codex: until then it reads the old settings."),
@@ -80,35 +84,40 @@ M = {
                      "not seen in other programs. Ask me to save what matters to project memory — say 'remember this'."),
     "qwen_rejected": ("в Qwen Code для этого проекта отклонены напоминания мне (об устаревшем плане, о "
                      "профилактике, о том, чтобы спрашивать тебя перед записью), подсказка, если я забыл "
-                     "предложить записать важное, и защита исходных документов в папке `raw/` от моих правок,"
-                     " и сам он больше не спросит. Включить: набери `/hooks` и одобри то, что относится к "
-                     "этому проекту.",
+                     "предложить записать важное, и защита исходных документов в папке `raw/` от моих правок. "
+                     "Включить: закрой Qwen Code и запусти его снова в терминале командой `qwen` в папке проекта; "
+                     "появится окно на английском «Untrusted hooks…» — выбери «Approve these hooks». Не появится "
+                     "— скажи, и я уберу у Qwen Code запись о твоём отказе (в его файле `%s`; Qwen Code попросит "
+                     "разрешить мне эту запись — разреши), потом запусти его снова. Не хочешь ничего из этого — "
+                     "скажи, и я больше не буду напоминать.",
                      "in Qwen Code, for this project, these were declined: reminders to me (of an outdated "
                      "plan, of maintenance, to ask you before saving), a prompt when I forget to offer saving"
-                     " something important, and protection of the source documents in `raw/` from my edits; "
-                     "it won't ask again. To turn them on: type `/hooks` and approve what belongs to this "
-                     "project."),
+                     " something important, and protection of the source documents in `raw/` from my edits. "
+                     "To turn them on: close Qwen Code and start it again in a terminal with the `qwen` command "
+                     "in the project folder; if the \"Untrusted hooks…\" window appears, choose \"Approve these "
+                     "hooks\". If it doesn't — tell me, and I will remove Qwen Code's record of your refusal (in "
+                     "its file `%s`; Qwen Code will ask you to allow me that write — allow it), then start it "
+                     "again. If you want none of this, say so and I will stop reminding."),
     "qwen_pending": ("в Qwen Code для этого проекта ещё не включены напоминания мне (об устаревшем плане, о "
                     "профилактике, о том, чтобы спрашивать тебя перед записью), подсказка, если я забыл "
                     "предложить записать важное, и защита исходных документов в папке `raw/` от моих правок. "
-                    "Чтобы включить: набери `/hooks` и одобри то, что относится к этому проекту, или "
-                    "согласись, когда Qwen Code сам спросит при открытии. После некоторых обновлений проекта "
-                    "и после правки файла `.env` это нужно повторить. Подсказка иногда коротко запускает Qwen"
+                    "Чтобы включить: закрой Qwen Code и запусти его снова в терминале командой `qwen` в папке "
+                    "проекта (не из редактора). Спросит, доверять ли папке, — доверь, этого достаточно; покажет "
+                    "окно на английском «Untrusted hooks…» — выбери «Approve these hooks». После некоторых обновлений "
+                    "проекта он спросит снова — снова одобри. Подсказка иногда коротко запускает Qwen"
                     " Code — это тратит лимит или деньги; жалко — скажи «выключи проверку памяти», остальное "
                     "останется. Не хочешь ничего из этого — скажи, и я больше не буду напоминать ни здесь, ни"
                     " в других программах.",
                     "Qwen Code has not yet turned on, for this project, reminders to me (of an outdated plan,"
                     " of maintenance, to ask you before saving), a prompt when I forget to offer saving "
                     "something important, and protection of the source documents in `raw/` from my edits. To "
-                    "turn them on: type `/hooks` and approve what belongs to this project, or agree when Qwen"
-                    " Code asks on opening. After some project updates and after editing the `.env` file this"
-                    " has to be repeated. The prompt sometimes briefly runs Qwen Code — this uses your limit "
-                    "or money; if you mind, say 'turn the memory check off' and the rest stays. If you want "
-                    "none of this, say so and I will stop reminding — here and in other programs."),
-    "qwen_folder": ("Qwen Code запущен не в папке проекта — проверки проекта он берёт только из папки запуска. Открой Qwen Code "
-                    "в папке проекта.",
-                    "Qwen Code was started outside the project folder — it takes the project's checks only from the folder it "
-                    "starts in. Open Qwen Code in the project folder."),
+                    "turn them on: close Qwen Code and start it again in a terminal with the `qwen` command in "
+                    "the project folder (not from the editor). If it asks whether to trust the folder, trust it — "
+                    "that is enough; if it shows the \"Untrusted hooks…\" window, choose \"Approve these hooks\". After some "
+                    "project updates it asks again — approve again. The prompt sometimes briefly runs Qwen Code"
+                    " — this uses your limit or money; if you mind, say 'turn the memory check off' and the "
+                    "rest stays. If you want none of this, say so and I will stop reminding — here and in "
+                    "other programs."),
     "qwen_context": ("в личных настройках Qwen Code задан свой список файлов правил без `AGENTS.md` — правила проекта не "
                      "загружаются. Добавь `AGENTS.md` в настройку `context.fileName`.",
                      "Qwen Code's personal settings name their own rules files without `AGENTS.md` — the project's rules are not "
@@ -130,11 +139,34 @@ M = {
                   "the answer check cannot work: the `%s` command is not where the project's checks look for it. Install it "
                   "or switch the check off by saying 'turn the memory check off'."),
     "judge_dead": ("подсказка, если я забыл предложить записать важное, похоже, не работает: остальное "
-                  "срабатывает, а она — нет. Обычно так бывает после обновления проекта: набери `/hooks` и "
-                  "заново одобри то, что относится к этому проекту (в Codex — затем перезапусти его).",
+                  "срабатывает, а она — нет. Обычно так бывает после обновления проекта. Включить заново: %s.",
                   "the prompt when I forget to offer saving something important seems not to work: the rest "
-                  "runs, it does not. Usually this happens after a project update: type `/hooks` and approve "
-                  "again what belongs to this project (in Codex — then restart it)."),
+                  "runs, it does not. Usually this happens after a project update. To turn it on again: %s."),
+    "judge_dead_qwen": ("подсказка, если я забыл предложить записать важное, похоже, не работает: остальное "
+                        "срабатывает, а она — нет. Одобрять заново не нужно — Qwen Code одобряет всё разом. Могу "
+                        "посмотреть её служебный журнал (`tmp/knowledge-check/qwen/`) и сказать, почему так; не "
+                        "нужна — скажи «выключи проверку памяти».",
+                        "the prompt when I forget to offer saving something important seems not to work: the rest "
+                        "runs, it does not. No need to approve again — Qwen Code approves everything at once. I can "
+                        "look at its service log (`tmp/knowledge-check/qwen/`) and tell you why; if you don't need "
+                        "it, say 'turn the memory check off'."),
+    "judge_missing": ("подсказка, если я забыл предложить записать важное, не работает: в настройках %s для этого "
+                     "проекта её нет, одобрять нечего. Верну её на ближайшей профилактике (скажи «сделай профилактику»), "
+                     "после этого её нужно будет включить. Не нужна — скажи «выключи проверку памяти».",
+                     "the prompt when I forget to offer saving something important does not work: %s's settings for "
+                     "this project do not have it, there is nothing to approve. I will put it back at the next maintenance "
+                     "(say 'run maintenance'); after that it has to be turned on. Don't need it — say 'turn the memory "
+                     "check off'."),
+    "hooks_missing": ("в настройках %s для этого проекта нет напоминаний мне (об устаревшем плане, о профилактике, о "
+                     "том, чтобы спрашивать тебя перед записью), подсказки, если я забыл предложить записать важное, и "
+                     "защиты исходных документов в папке `raw/` от моих правок — одобрять нечего. Верну их на ближайшей "
+                     "профилактике (скажи «сделай профилактику»), после этого их нужно будет включить. Не хочешь ничего "
+                     "из этого — скажи, и я больше не буду напоминать.",
+                     "%s's settings for this project have no reminders to me (of an outdated plan, of maintenance, to "
+                     "ask you before saving), no prompt when I forget to offer saving something important and no "
+                     "protection of the source documents in `raw/` from my edits — there is nothing to approve. I will "
+                     "put them back at the next maintenance (say 'run maintenance'); after that they have to be turned "
+                     "on. If you want none of this, say so and I will stop reminding."),
     "migration": ("переход проекта на версию 3.0.0 не закончен — продолжи профилактику (скажи «сделай профилактику»).",
                   "the project's move to 3.0.0 is not finished — continue the maintenance (say 'run maintenance')."),
 }
@@ -147,7 +179,7 @@ def t(key, loc, *args):
 
 def read(path):
     try:
-        return open(path, encoding="utf-8").read()
+        return open(path, encoding="utf-8-sig").read()  # a Windows editor may put a BOM in front
     except Exception:
         return ""
 
@@ -175,7 +207,81 @@ def log_has(*needles):
 
 
 def hooks_declined():
-    return log_has("настройка | хуки: не ставим", "setup | hooks: not adding")
+    """The latest word on the whole set is 'not adding' (a later 'adding' — e.g. after asking what was declined — wins)."""
+    log = read(os.path.join(common.ROOT, "wiki", "log.md"))
+    no = max(log.rfind("настройка | хуки: не ставим"), log.rfind("setup | hooks: not adding"))
+    return no >= 0 and no > max(log.rfind("настройка | хуки: ставим"), log.rfind("setup | hooks: adding"))
+
+
+def log_recent(days, *needles):
+    """A dated wiki/log.md heading with one of the needles, not older than `days`."""
+    now = time.time()
+    for m in re.finditer(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\][^\n]*$", read(os.path.join(common.ROOT, "wiki", "log.md"))):
+        if any(n in m.group(0) for n in needles):
+            try:
+                if now - time.mktime(time.strptime(m.group(1), "%Y-%m-%d")) < days * 86400:
+                    return True
+            except ValueError:
+                pass
+    return False
+
+
+def hooks_blocked_recently():
+    return log_recent(30, "настройка | хуки: не пропустила среда", "setup | hooks: blocked by the environment")
+
+
+def save_prompt_declined():
+    """The human declined only the saving prompt (judge.py) — or the whole set, or the environment refused lately."""
+    return hooks_declined() or log_has("настройка | подсказка о записи: не ставим", "setup | saving prompt: not adding") \
+        or hooks_blocked_recently() or log_recent(30, "настройка | подсказка о записи: не пропустила среда",
+                                                  "setup | saving prompt: blocked by the environment")
+
+
+SETTINGS = {"codex": [".codex/hooks.json", ".codex/config.toml"], "qwen": [".qwen/settings.json"]}
+
+
+def personal_settings(prog):
+    if prog == "codex":
+        home = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+        return [os.path.join(home, "hooks.json"), os.path.join(home, "config.toml")]
+    return [os.path.join(qwen_home(), "settings.json")]
+
+
+def entry_state(prog, event, script):
+    """Is `script` of THIS project declared for `event` in the program's project or personal settings?
+    'yes' / 'no' / 'unknown' (a file is there but can't be read as settings). Never raises."""
+    root = os.path.normcase(os.path.realpath(common.ROOT)).replace("\\", "/")
+    def ours(cmd, personal):
+        c = os.path.normcase(cmd).replace("\\", "/")
+        return script in c and (root in c if personal else "hooks/" + script in c)
+    def walk(data, personal):
+        hooks = data.get("hooks") if isinstance(data, dict) else None
+        groups = hooks.get(event) if isinstance(hooks, dict) else None
+        for g in groups if isinstance(groups, list) else []:
+            for h in (g.get("hooks") if isinstance(g, dict) and isinstance(g.get("hooks"), list) else []):
+                if isinstance(h, dict) and any(isinstance(h.get(k), str) and ours(h[k], personal)
+                                               for k in ("command", "commandWindows")):
+                    return True
+        return False
+    state = "no"
+    files = [(os.path.join(common.ROOT, f), False) for f in SETTINGS.get(prog, [])] + \
+            [(f, True) for f in personal_settings(prog)]
+    for path, personal in files:
+        if not os.path.isfile(path):
+            continue
+        text = read(path)
+        if path.endswith(".toml"):  # where Codex keeps hooks inside config.toml is not settled — a mention is enough
+            if ours(text, personal):
+                return "yes"
+            continue
+        try:
+            data = json.loads(text)
+        except Exception:
+            state = "unknown"
+            continue
+        if walk(data, personal):
+            return "yes"
+    return state
 
 
 def guard_declined():
@@ -308,8 +414,11 @@ def check_codex(loc, from_hook):
     if os.path.isfile(os.path.join(root, "AGENTS.override.md")):
         out.append(t("codex_override", loc))
     hooks_on = from_hook or any(alive("codex", n) for n in ("consent", "start", "guard", "stop"))
-    if not hooks_on and not hooks_declined():
-        out.append(t("codex_hooks", loc, t("codex_how_trusted" if trusted else "codex_how_untrusted", loc)))
+    if not hooks_on and not hooks_declined() and not hooks_blocked_recently():
+        if os.path.isdir(os.path.join(root, ".codex")) and entry_state("codex", "SessionStart", "start.py") == "no":
+            out.append(t("hooks_missing", loc, "Codex"))
+        else:
+            out.append(t("codex_hooks", loc, t("codex_how_trusted" if trusted else "codex_how_untrusted", loc)))
     feat = re.split(r"(?m)^\s*\[features\]\s*$", user_cfg, maxsplit=1)
     if len(feat) == 2 and re.search(r"(?m)^\s*memories\s*=\s*true", re.split(r"(?m)^\s*\[", feat[1], maxsplit=1)[0]):
         out.append(t("codex_memory", loc))
@@ -327,13 +436,19 @@ def qwen_home():
     return os.environ.get("QWEN_HOME") or os.path.join(os.path.expanduser("~"), ".qwen")
 
 
+def approval_status(approvals):
+    """Qwen keys its decisions by path.resolve(project root) — lower-cased on Windows: compare in that form."""
+    want = {os.path.normcase(os.path.abspath(common.ROOT)), os.path.normcase(os.path.realpath(common.ROOT))}
+    for key, val in (approvals.items() if isinstance(approvals, dict) else []):
+        if isinstance(key, str) and isinstance(val, dict) and \
+                {os.path.normcase(os.path.abspath(key)), os.path.normcase(os.path.realpath(key))} & want:
+            return val.get("status")
+    return None
+
+
 def check_qwen(loc, from_hook):
     out = []
-    root = os.path.realpath(common.ROOT)
     home = qwen_home()
-    proj_dir = os.environ.get("QWEN_CODE_PROJECT_DIR")
-    if proj_dir and os.path.realpath(proj_dir) != root:
-        out.append(t("qwen_folder", loc))
     try:
         user = json.loads(read(os.path.join(home, "settings.json")) or "{}")
     except Exception:
@@ -351,20 +466,31 @@ def check_qwen(loc, from_hook):
         out.append(t("qwen_memory", loc))
         common.mark_alive("qwen", "memory-told")  # told once per project
     hooks_on = from_hook or any(alive("qwen", n) for n in ("consent", "start", "guard", "stop"))
-    if not hooks_on and not hooks_declined():
+    if not hooks_on and not hooks_declined() and not hooks_blocked_recently() and \
+            os.path.isdir(os.path.join(common.ROOT, ".qwen")) and entry_state("qwen", "SessionStart", "start.py") == "no":
+        out.append(t("hooks_missing", loc, "Qwen Code"))
+    elif not hooks_on and not hooks_declined() and not hooks_blocked_recently():
         approvals_path = os.environ.get("QWEN_CODE_HOOK_APPROVALS_PATH") or os.path.join(home, "hookApprovals.json")
         try:
-            status = (json.loads(read(approvals_path) or "{}").get(root) or {}).get("status")
+            status = approval_status(json.loads(read(approvals_path) or "{}"))
         except Exception:
             status = None
-        out.append(t("qwen_rejected" if status == "rejected" else "qwen_pending", loc))
+        if status == "rejected":
+            shown = approvals_path
+            home_dir = os.path.expanduser("~")
+            if os.name != "nt" and shown.startswith(home_dir + os.sep):
+                shown = "~" + shown[len(home_dir):]
+            out.append(t("qwen_rejected", loc, shown))
+        else:
+            out.append(t("qwen_pending", loc))
     out += check_judge("qwen", loc, hooks_on)
     return out
 
 
 def check_judge(prog, loc, hooks_on):
     if os.path.exists(os.path.join(common.ROOT, ".knowledge-check.off")) or \
-            os.path.exists(os.path.join(common.ROOT, "tmp", "knowledge-check", prog, "off")):
+            os.path.exists(os.path.join(common.ROOT, "tmp", "knowledge-check", prog, "off")) or \
+            log_has("настройка | подсказка о записи: не ставим", "setup | saving prompt: not adding"):
         return []
     out = []
     cmd = {"claude": "claude", "codex": "codex", "qwen": "qwen"}[prog]
@@ -373,7 +499,13 @@ def check_judge(prog, loc, hooks_on):
     consent, stop, first = common.mark_time(prog, "consent"), common.mark_time(prog, "stop"), common.mark_time(prog, "consent-first")
     since = stop if stop is not None else first  # the last finished reply, or the first turn if none has finished
     if prog != "claude" and hooks_on and consent and since is not None and consent - since > 86400:  # approvals: Codex, Qwen
-        out.append(t("judge_dead", loc))  # turns go on for a day, the after-reply check has not run
+        # turns go on for a day, the after-reply check has not run: is it declared at all, or just not approved?
+        if entry_state(prog, "Stop", "judge.py") == "no":
+            if not save_prompt_declined() and not told(prog, "judge-missing-told"):  # restored at maintenance
+                out.append(t("judge_missing", loc, NAMES[prog]))
+                common.mark_alive(prog, "judge-missing-told")
+        else:
+            out.append(t("judge_dead", loc, t("codex_how_trusted", loc)) if prog == "codex" else t("judge_dead_qwen", loc))
     return out
 
 

@@ -2,7 +2,7 @@
 """SessionStart hook — one block of context at the start of every session and right after a context compaction.
 
 1. «Program: X. Its specifics: methodology/…/<x>.md» — so the agent knows its program without running anything.
-2. The environment check (env_check.report): problems the human must hear, each as TELL THE HUMAN.
+2. The environment check (env_check.report): problems the human must hear, each as TELL THE HUMAN (not repeated after a compaction).
 3. Maintenance past threshold: last full `lint` run, STATE.md freshness.
 4. After a compaction (`source == "compact"`): re-ground in the project's files, not in the summary.
 
@@ -19,16 +19,6 @@ import env_check  # noqa: E402
 THRESHOLD_DAYS = 7  # keep in sync with the AGENTS.md discipline and the STATE freshness trigger
 
 
-def live_tmp_runs(limit=3):
-    path = os.path.join(common.ROOT, "tmp")
-    try:
-        names = sorted(n for n in os.listdir(path) if not n.startswith(".") and n != "knowledge-check"
-                       and os.path.isdir(os.path.join(path, n)))
-    except OSError:
-        return []
-    return names[:limit]
-
-
 def compaction_note():
     lines = [
         "[context was just compacted] Everything said before this point was replaced by a summary. Detail is gone — "
@@ -37,12 +27,11 @@ def compaction_note():
         "- AGENTS.md — the project's rules (re-read the parts the current task touches).",
         "- STATE.md — where we stopped, what is in progress, what comes next.",
         "- The open unit of work (its spec / task file), if one is active.",
-        "- A long pass in flight — read its progress journal under tmp/<run>/ and resume from it: items already done are "
-        "NOT redone, failures stay on the failures list.",
+        "- A long pass in flight — find its progress journal under tmp/<run>/ (not tmp/knowledge-check/): the pass "
+        "STATE.md lists as in progress, or the journal whose first line (the task in the human's words) matches the "
+        "work. Several match — ask which; none matches — there is no pass to resume, continue from STATE.md and the "
+        "open unit of work. Resume from the journal: items already done are NOT redone, failures stay on the failures list.",
     ]
-    runs = live_tmp_runs()
-    if runs:
-        lines.append("Working residue present now: " + ", ".join("tmp/%s/" % n for n in runs) + ".")
     lines.append("Say nothing about this note as such; just continue the work grounded in what you read.")
     return "\n".join(lines)
 
@@ -113,8 +102,8 @@ def main():
     blocks = ["[environment] Program: %s. Its specifics (setup, checks, updates, subagents, deletion): %s — read the "
               "relevant section when a task touches them. The project's rules are in AGENTS.md."
               % (env_check.NAMES[prog], common.program_file(prog, loc))]
-    try:
-        problems = env_check.report(prog, loc, from_hook=True)
+    try:  # after a compaction the chat already heard these at its start — do not repeat them mid-task
+        problems = [] if event.get("source") == "compact" else env_check.report(prog, loc, from_hook=True)
     except Exception as ex:
         common.log_error(prog, "start: env_check: %r" % ex)
         problems = []
