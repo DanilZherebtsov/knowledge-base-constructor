@@ -5,7 +5,8 @@ item at the end of the conversation note in raw/из-чата/ (raw/from-chat/);
 input/ or a raw/ subfolder; renaming files that agents apply as instructions (CLAUDE.md, AGENTS.md, .claude/ …)
 inside their folder — the safety step of ingest; .gitkeep. Shell commands are checked by patterns, and read-only
 listings (find, grep -l, ls) feeding a destructive command are run dry to see what they would hit — the rule in
-AGENTS.md stays the main line, this is the seatbelt. Only ever answers "deny"; any failure of the hook lets the
+AGENTS.md stays the main line, this is the seatbelt. Also denies a shell command whose embedded text (here-document)
+holds a line equal to its delimiter: the shell would run the rest of the text as commands. Only ever answers "deny"; any failure of the hook lets the
 call through. Layout: the policy is separate from the event layers (Claude Code, Qwen Code, Codex tool calls -> operations);
 called as `python3 hooks/raw_guard.py --program claude|codex|qwen`; the project root is the folder above hooks/."""
 import glob, json, os, re, shlex, shutil, subprocess, sys, unicodedata
@@ -152,12 +153,60 @@ def appends(old, new):
 
 # ---------------------------------------------------------------- shell patterns
 
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n.*?\n\s*\2\s*(?=\n|$)", re.S)
+# an embedded text (here-document): the head runs to the end of its command line, `\` line ends included; the body
+# ends at a line equal to the delimiter (after tabs with <<-), or at `DELIM)` (bash closes it so inside $(...))
+HEREDOC = re.compile(r"(<<(-)?[ \t]*(['\"])?([A-Za-z_][A-Za-z0-9_]*)(?(3)\3)(?:[^\n]*\\\n)*[^\n]*)\n(?:[^\n]*\n)*?(?(3)|(?<!\\\n))(?(2)\t*)\4(?=\n|$|\))")
+
+
+def _opens_heredoc(cmd, m):
+    """The << of m is a here-document operator as the shell reads it: not <<<, not in quotes, a comment or $(( )),
+    and the delimiter word ends where the pattern ends it."""
+    i = m.start()
+    if i and cmd[i - 1] == "<":
+        return False
+    line = cmd[cmd.rfind("\n", 0, i) + 1:i]
+    q, k = None, 0
+    while k < len(line):
+        c = line[k]
+        if q == "'":
+            q = None if c == "'" else q
+        elif c == "\\":
+            k += 1
+        elif q == '"':
+            q = None if c == '"' else q
+        elif c in "'\"":
+            q = c
+        elif c == "#" and (k == 0 or line[k - 1] in " \t;&|("):
+            return False
+        k += 1
+    if q or "$((" in line:
+        return False
+    rest = cmd[m.end(4) + len(m.group(3) or ""):]
+    return not rest or rest[0] in " \t\n;&|)<>\\"
+
+
+def cut_heredocs(cmd):
+    """The command without the bodies of its embedded texts. A line equal to a delimiter left over means the text holds
+    its own delimiter line: the shell would run the rest of the text as commands. With an unquoted delimiter the shell
+    runs `…` and $( ) inside the text — such a body stays in the command, to be checked as commands."""
+    dash = {}
+
+    def keep(m):
+        if not _opens_heredoc(cmd, m):
+            return m.group(0)
+        body = m.group(0)[len(m.group(1)):]
+        if not m.group(3) and not m.group(0)[2:].lstrip("-").lstrip().startswith("\\") and ("`" in body or "$(" in body):
+            return m.group(1) + body.replace("`", " ; ")
+        dash[m.group(4)] = dash.get(m.group(4), False) or bool(m.group(2))
+        return m.group(1)
+    out = HEREDOC.sub(keep, cmd)
+    if any((line.lstrip("\t") if dash.get(line.lstrip("\t")) else line) in dash for line in out.split("\n")):
+        raise Denied(os.sep + "heredoc", "heredoc")
+    return out
 
 
 def tokens(cmd):
-    cmd = cmd.replace("\\\n", " ")
-    cmd = HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0], cmd).replace("\n", " ; ")
+    cmd = cut_heredocs(cmd).replace("\\\n", "").replace("\n", " ; ")
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>")
         lex.whitespace_split = True
@@ -630,7 +679,7 @@ def ps_paths(cwd, tok, env):
 def check_pwsh(pol, cmd, cwd, depth=0, from_bash=False):
     """from_bash: a Bash-tool command of Codex or Qwen on Windows, read as PowerShell/cmd too — heredoc bodies are data."""
     if from_bash:
-        cmd = HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0], cmd)
+        cmd = cut_heredocs(cmd)
     over_raw = []  # a recursive listing or deletion starts at raw/ or above it
 
     def any_source():
@@ -937,10 +986,11 @@ def check_codex_event(pol, data):
         check_patch(pol, body if isinstance(body, str) else "\n".join(map(str, body)), cwd)
         return
     cmd = ti.get("command") if isinstance(ti.get("command"), str) else ""
-    m = INVOKES_PATCH.search(cmd)
+    bare = cut_heredocs(cmd)
+    m = INVOKES_PATCH.search(bare)
     if m:
         here = cwd  # `cd X && apply_patch …`: paths in the body are relative to X
-        for cd in re.finditer(r"(?:^|[;&|(]\s*)cd\s+([^\s;&|)]+)", cmd[:m.start()]):
+        for cd in re.finditer(r"(?:^|[;&|(]\s*)cd\s+([^\s;&|)]+)", bare[:m.start()]):
             here = os.path.realpath(os.path.join(here, os.path.expanduser(cd.group(1).strip("'\""))))
         bodies = PATCH_BODY.findall(cmd)
         for ref in re.findall(r"(?:\bcat\s+|<\s*)([^\s;&|<>]+)", cmd):
@@ -959,6 +1009,10 @@ def check_codex_event(pol, data):
 
 
 def deny_message(pol, d):
+    if d.why == "heredoc":
+        return ("raw/ guard: this call would run the rest of an embedded text as commands: a line equal to its "
+                "delimiter is inside the text. Write this with an edit instead (methodology/ingest.md, «Запись без "
+                "перепечатки» / \"Write without retyping\").")
     rel = os.path.relpath(d.path, pol.root)
     return ("raw/ guard: this call would " + {"edit": "change", "delete": "delete", "move": "move",
                                               "shell": "change or delete"}[d.why]
