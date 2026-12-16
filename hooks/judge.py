@@ -126,6 +126,8 @@ def ask_in(prog, q, wd):
 
 def main():
     prog = common.program()
+    if prog == "hermes":  # not wired in Hermes: it has no command to ask its model with
+        return
     d = common.read_event()
     common.mark_alive(prog, "stop")
     if d.get("stop_hook_active"):

@@ -75,6 +75,8 @@ def switch_mode(prog, human):
             write_mode(prog, {"mode": "off", "since": today})
         except Exception as ex:
             common.log_error(prog, "consent.mode-off: %r" % ex)
+        if read_mode(prog) is not None:  # not written: no note — the automatic line stays and tells the agent to write it
+            return ""
         return C["mode_off_note"] % {"today": today, "off_line": w["off_line"]}
     if human.startswith("/") or bare(human) not in ON_PHRASES:
         return ""

@@ -283,6 +283,9 @@ def target(path, base, new, mine, lang):
     return None if merged is None else unlines(merged)
 
 
+CHECK_FILES = ".hermes/plugins/konstruktor-hooks/"  # check code in a dot folder: handled like hooks/, not by records
+
+
 def classify(base, new, lang):
     """[(path, outcome, bytes to write or None)] for every path the two archives differ in."""
     by_case = {p.lower(): p for p in base}
@@ -296,8 +299,15 @@ def classify(base, new, lang):
         m = mine_for(p, base)
         if n is None and p.lower() in {q.lower() for q in new}:
             continue
-        if "/" in p and p.startswith("."):
+        if "/" in p and p.startswith(".") and not p.startswith(CHECK_FILES):
             out.append((p, "skip" if norm(m) == norm(n) else "agent-settings", None))
+        elif p.startswith(CHECK_FILES) and n is not None:  # check code: written whole or left to the agent, never merged
+            if norm(m) == norm(n):
+                out.append((p, "skip", None))
+            elif m is None or (b is not None and norm(m) == norm(b)):
+                out.append((p, "write", n))
+            else:
+                out.append((p, "agent-new-differs" if b is None else "agent-both", None))
         elif n is None:
             out.append((p, "skip" if m is None else "agent-deleted-in-mirror", None))
         elif m is None:
@@ -339,7 +349,9 @@ MEANING = """Outcomes:
 - agent-deleted-by-you: the update changed a file that is gone here: ask.
 - agent-deleted-in-mirror: the update removed the file: say so, ask; do not delete it yourself.
 - agent-settings: a file in a folder whose name starts with a dot: by records, step 7 and "Writing project checks
-  and program settings"; apply never writes there.
+  and program settings"; apply never writes there. Not the Hermes plugin (.hermes/plugins/konstruktor-hooks/):
+  it is check code: written whole when yours is as in your version, otherwise left to you (agent-both or
+  agent-new-differs) — never merged.
 finish refuses while an agent-* file is unchanged since check; one the human keeps as it is: finish --kept <path>.
 """
 

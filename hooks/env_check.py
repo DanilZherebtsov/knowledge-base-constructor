@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Environment check — without the model. One script for Claude Code, Codex and Qwen Code.
+"""Environment check — without the model. One script for Claude Code, Codex, Qwen Code and Hermes.
 
 Run by the agent as its first action when the context has no «Program: …» line from hooks/start.py
 (`python3 hooks/env_check.py`), and by start.py itself at every session start (`--program <name>`).
-It names the program (Codex, Qwen, then Claude — Claude's variables are inherited by programs launched from it)
+It names the program (Codex, Qwen, Hermes, then Claude — Claude's variables are inherited by programs launched from it)
 and checks that program's setup: what loads the rules, whether the project's checks are allowed to run,
 the rules-file limit, built-in memory, the command the answer check needs.
 Output: lines for the agent — «ВСЁ В ПОРЯДКЕ» / "ALL GOOD", or «СКАЖИ ЧЕЛОВЕКУ: …» / "TELL THE HUMAN: …",
@@ -18,13 +18,43 @@ import common  # noqa: E402
 
 CODEX_DEFAULT_LIMIT = 32768
 ALIVE = 15 * 60          # a hook ran within this many seconds — the checks are on
-NAMES = {"claude": "Claude Code", "codex": "Codex", "qwen": "Qwen Code"}
+NAMES = {"claude": "Claude Code", "codex": "Codex", "qwen": "Qwen Code", "hermes": "Hermes"}
 
 M = {
+    "hermes_off": ("проверки проекта в Hermes не подключены. Один раз на компьютере: в файле настроек Hermes `%s` в "
+                   "раздел `plugins:` → `enabled:` добавить строку `- konstruktor-hooks` (раздела нет — дописать в конец файла "
+                   "три строки: `plugins:`, `  enabled:`, `    - konstruktor-hooks`); запускать Hermes в папке проекта командой "
+                   "`HERMES_ENABLE_PROJECT_PLUGINS=1 hermes`; перезапустить Hermes. Подробнее — methodology/среда/hermes.md.",
+                   "the project's checks are not connected in Hermes. Once per computer: in Hermes's settings file `%s`, under "
+                   "`plugins:` → `enabled:`, add the line `- konstruktor-hooks` (no such section — append three lines at the end "
+                   "of the file: `plugins:`, `  enabled:`, `    - konstruktor-hooks`); start Hermes in the project folder with "
+                   "`HERMES_ENABLE_PROJECT_PLUGINS=1 hermes`; restart Hermes. More — methodology/environment/hermes.md."),
+    "hermes_limit": ("правила проекта доходят до меня не целиком: Hermes читает из файла правил не больше %d знаков, а в нём "
+                     "%d. Не берусь за задачу, пока не исправлено. Исправить один раз: в файле настроек Hermes `%s` строку "
+                     "`context_file_max_chars: …` заменить на `context_file_max_chars: 100000` (в начале строки, без отступа), "
+                     "перезапустить Hermes и проверить командой `/context` — у `AGENTS.md` должно стоять `loaded`.",
+                     "the project's rules reach me only in part: Hermes reads at most %d characters of the rules file, and it "
+                     "has %d. I won't take on a task until this is fixed. One-time fix: in Hermes's settings file `%s`, replace "
+                     "the line `context_file_max_chars: …` with `context_file_max_chars: 100000` (at the start of the line, no "
+                     "indent), restart Hermes and check with the `/context` command — `AGENTS.md` should show `loaded`."),
+    "hermes_limit_unset": ("Hermes может читать правила проекта не целиком: в его настройках не задан лимит длины файла правил, "
+                           "а без него лимит зависит от модели. Проверь командой `/context`: у `AGENTS.md` должно стоять "
+                           "`loaded`. Стоит `truncated` — впиши в файл настроек Hermes `%s` строку `context_file_max_chars: "
+                           "100000` (в начале строки, без отступа, не внутри другого раздела; такая строка уже есть — замени "
+                           "её) и перезапусти Hermes.",
+                           "Hermes may read the project's rules only in part: its settings set no limit for the rules file, and "
+                           "without one the limit depends on the model. Check with the `/context` command: `AGENTS.md` should "
+                           "show `loaded`. If it shows `truncated`, put the line `context_file_max_chars: 100000` into Hermes's "
+                           "settings file `%s` (at the start of the line, no indent, not inside another section; if such a line "
+                           "is already there, replace it) and restart Hermes."),
+    "hermes_shadow": ("в папке проекта лежит `%s` — Hermes читает его вместо правил проекта `AGENTS.md`. Если это не нарочно — "
+                      "переименуй или удали его.",
+                      "`%s` sits in the project folder — Hermes reads it instead of the project's rules `AGENTS.md`. If that is "
+                      "not on purpose, rename or remove it."),
     "no_program": ("не смог определить программу, в которой открыт проект: правила проекта действуют, но его автоматические "
-                   "проверки здесь не работают. Проект рассчитан на Claude Code, Codex и Qwen Code.",
+                   "проверки здесь не работают. Проект рассчитан на Claude Code, Codex, Qwen Code и Hermes.",
                    "could not tell which program the project is open in: the project's rules apply, but its automatic checks "
-                   "do not work here. The project is made for Claude Code, Codex and Qwen Code."),
+                   "do not work here. The project is made for Claude Code, Codex, Qwen Code and Hermes."),
     "claude_md": ("правила проекта в Claude Code подключает файл `CLAUDE.md` из одной строки `@AGENTS.md`; его нет или он "
                   "изменён — без него Claude может не загрузить правила. Верни файл с этой строкой; сами правила — в `AGENTS.md`.",
                   "in Claude Code the project's rules are connected by `CLAUDE.md`, a single line `@AGENTS.md`; it is missing or "
@@ -193,12 +223,15 @@ def read(path):
 
 
 def detect():
-    """Codex, Qwen, then Claude: Claude's variables are inherited by programs launched from a Claude session."""
+    """Codex, Qwen, Hermes, then Claude: Claude's variables are inherited by programs launched from a Claude session.
+    HERMES_HOME is not a sign — it may sit in the shell profile for good; HERMES_SESSION_KEY is set per session."""
     e = os.environ
     if e.get("CODEX_THREAD_ID") or e.get("CODEX_SESSION_ID"):
         return "codex"
     if e.get("QWEN_CODE") or e.get("QWEN_CODE_SESSION_ID"):
         return "qwen"
+    if e.get("HERMES_SESSION_KEY"):
+        return "hermes"
     if e.get("CLAUDECODE") or e.get("AI_AGENT", "").startswith("claude-code"):
         return "claude"
     return None
@@ -495,6 +528,49 @@ def check_qwen(loc, from_hook):
     return out
 
 
+HERMES_LIMIT = re.compile(r"""(?m)^context_file_max_chars[ \t]*:[ \t]*["']?([0-9_]+)["']?[ \t]*(?:#.*)?$""")
+
+
+def hermes_settings():
+    """Hermes's own settings file (the one the human edits): $HERMES_HOME/config.yaml, else ~/.hermes/config.yaml."""
+    return os.path.join(os.environ.get("HERMES_HOME") or os.path.join(os.path.expanduser("~"), ".hermes"), "config.yaml")
+
+
+def hermes_limit():
+    """The rules-file limit Hermes is set to, or None. The managed layer wins over the personal file; in a file the
+    last top-level key wins (as in YAML). Read without a YAML library: the checks run with -I -S."""
+    managed = os.path.join(os.environ.get("HERMES_MANAGED_DIR") or "/etc/hermes", "config.yaml")
+    for path in (managed, hermes_settings()):
+        found = HERMES_LIMIT.findall(read(path))
+        if found:
+            try:
+                return int(found[-1].replace("_", ""))
+            except ValueError:
+                return None
+    return None
+
+
+def check_hermes(loc, from_hook):
+    """Hermes runs start.py and consent.py through the project's plugin .hermes/plugins/konstruktor-hooks (switched on once
+    per computer); the raw/ guard and the answer check are not wired. Checked here: which file Hermes reads as the rules
+    and how much of it."""
+    out, root = [], common.ROOT
+    for name in (".hermes.md", "HERMES.md", "AGENTS.override.md"):  # Hermes reads the first of these instead of AGENTS.md
+        if os.path.isfile(os.path.join(root, name)):
+            out.append(t("hermes_shadow", loc, name))
+            break
+    need = len(read(os.path.join(root, "AGENTS.md")))
+    limit = hermes_limit()
+    if limit is not None and limit < need:
+        out.append(t("hermes_limit", loc, limit, need, hermes_settings()))
+    elif limit is None and not told("hermes", "limit-told"):
+        out.append(t("hermes_limit_unset", loc, hermes_settings()))
+        common.mark_alive("hermes", "limit-told")  # once per project: Hermes itself warns «TRUNCATED» in its chat
+    if not (from_hook or alive("hermes", "consent") or alive("hermes", "start", 24 * 3600) or hooks_declined()):
+        out.append(t("hermes_off", loc, hermes_settings()))
+    return out
+
+
 def check_judge(prog, loc, hooks_on):
     if os.path.exists(os.path.join(common.ROOT, ".knowledge-check.off")) or \
             os.path.exists(os.path.join(common.ROOT, "tmp", "knowledge-check", prog, "off")) or \
@@ -552,7 +628,9 @@ def report_all(prog, loc, from_hook=False):
         out += check_codex(loc, from_hook)
     elif prog == "qwen":
         out += check_qwen(loc, from_hook)
-    if prog in common.PROGRAMS:
+    elif prog == "hermes":
+        out += check_hermes(loc, from_hook)
+    if prog in common.PROGRAMS and prog != "hermes":  # Hermes: the raw/ guard is not wired (methodology/…/hermes.md)
         out += check_guard(prog, loc, from_hook)
     return out
 

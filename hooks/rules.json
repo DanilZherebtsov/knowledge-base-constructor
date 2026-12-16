@@ -57,7 +57,8 @@
     "coupled": "Numbers written into texts change together with their threshold: judge.notes.*.off says \"three times\" for judge.fails_off; start.threshold_days is also written in AGENTS.md (maintenance and STATE.md freshness) and changes only together with it.",
     "normalized": "consent.mode_on_phrases and consent.simpler_words are kept normalized: lower case, single spaces, no signs at the ends.",
     "encoding": "UTF-8, no \\u escapes; readers accept a byte-order mark.",
-    "changelog": "A CHANGELOG.md entry of a version that changes this file has the item «Тексты проверок» / «Check texts» with the schema number."
+    "changelog": "A CHANGELOG.md entry of a version that changes this file has the item «Тексты проверок» / «Check texts» with the schema number.",
+    "mode_off_note": "Whoever shows consent.mode_off_note has written {\"mode\": \"off\"} to the program's mode file and read it back as off; if that failed, no note — the automatic line (consent.auto) stays and tells the agent to write it."
   },
   "consent": {
     "no": {
@@ -91,7 +92,7 @@
         "en": "Fact, inference, advice — marked"
       }
     },
-    "auto": "[consent check] Automatic wiki saving is on for this program in this project folder (the human said «%(words)s» on %(since)s). Material from outside — files in input/ or raw/, documents the human pasted as received — write it yourself and report after; everything the «%(section)s» section of methodology/ingest.md lists as waiting still waits. Knowledge from the conversation, query write-back, ADRs, principles, merging or splitting pages — only after the human's explicit yes to your offer; an on-topic reply is not a yes. If the human objects to writing without asking, from that message on ask first and write {\"mode\": \"off\"} to tmp/knowledge-check/<program>/saving-mode.json; never write \"auto\" there yourself. If no human is in this conversation (a scheduled or headless run) and its task does not directly say to record into the wiki, write nothing to the wiki. Project memory is the wiki/ folder via ingest, not the program's built-in memory. An unanswered offer is not a refusal, but do not repeat it every turn: at most one reminder per chat, in the reply that wraps up, with no reproach. Routine code changes you just made are not worth offering.",
+    "auto": "[consent check] Automatic wiki saving is on for this program in this project folder (the human said «%(words)s» on %(since)s). Material from outside — files in input/ or raw/, documents the human pasted as received — write it yourself and report after; everything the «%(section)s» section of methodology/ingest.md lists as waiting still waits. Knowledge from the conversation, query write-back, ADRs, principles, merging or splitting pages — only after the human's explicit yes to your offer; an on-topic reply is not a yes. If the human objects to writing without asking in words the check did not catch (no line this turn says the human turned automatic saving off), from that message on ask first, then read tmp/knowledge-check/<program>/saving-mode.json and write {\"mode\": \"off\"} into it; never write \"auto\" there yourself. If no human is in this conversation (a scheduled or headless run) and its task does not directly say to record into the wiki, write nothing to the wiki. Project memory is the wiki/ folder via ingest, not the program's built-in memory. An unanswered offer is not a refusal, but do not repeat it every turn: at most one reminder per chat, in the reply that wraps up, with no reproach. Routine code changes you just made are not worth offering.",
     "mode_on_phrases": [
       "пополняй память сам",
       "save to memory yourself"
@@ -116,7 +117,7 @@
         "off_line": "setup | saving: with confirmation"
       }
     },
-    "mode_off_note": "[saving mode] The human turned automatic wiki saving off: from this message on, write to the wiki only after their yes. Confirm it in one line and add «## [%(today)s] %(off_line)s» to wiki/log.md.",
+    "mode_off_note": "[saving mode] The human turned automatic wiki saving off: from this message on, write to the wiki only after their yes. The check has already written the mode file — do not write it yourself. Confirm it in one line and add «## [%(today)s] %(off_line)s» to wiki/log.md.",
     "mode_on_note": "[saving mode] The human just turned on automatic wiki saving for this program. Confirm in one line what it means: material from outside you will write yourself and report after; a mistake they point out you fix; «%(off)s» brings the questions back. If a human is in this conversation, add «## [%(today)s] %(on_line)s» to wiki/log.md.",
     "mode_on_failed": "[saving mode] The human asked to turn on automatic wiki saving, but the project check could not save the setting: tell them in one line that it is not on and you keep asking before writing.",
     "simpler_words": [

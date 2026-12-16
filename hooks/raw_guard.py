@@ -8,7 +8,7 @@ listings (find, grep -l, ls) feeding a destructive command are run dry to see wh
 AGENTS.md stays the main line, this is the seatbelt. Also denies a shell command whose embedded text (here-document)
 holds a line equal to its delimiter: the shell would run the rest of the text as commands. Only ever answers "deny"; any failure of the hook lets the
 call through. Layout: the policy is separate from the event layers (Claude Code, Qwen Code, Codex tool calls -> operations);
-called as `python3 hooks/raw_guard.py --program claude|codex|qwen`; the project root is the folder above hooks/."""
+called as `python3 hooks/raw_guard.py --program claude|codex|qwen` (not wired in Hermes: does nothing there); the project root is the folder above hooks/."""
 import glob, json, os, re, shlex, shutil, subprocess, sys, unicodedata
 
 NOTE_DIRS = ("из-чата", "from-chat")
@@ -21,7 +21,8 @@ KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "tim
 PREFIXES = {"sudo", "command", "builtin", "exec", "nohup", "env", "nice", "timeout", "caffeinate", "xcrun"}
 ENDERS = {"done", "fi", "}", "esac"}
 AGENT_FILES = {"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "QWEN.md", "GEMINI.md", ".cursorrules", ".windsurfrules",
-               ".clinerules", "copilot-instructions.md", ".claude", ".codex", ".qwen", ".gemini", ".cursor"}
+               ".clinerules", "copilot-instructions.md", ".claude", ".codex", ".qwen", ".gemini", ".cursor",
+               "HERMES.md", ".hermes.md", "SOUL.md", ".hermes"}
 LISTERS = {"find", "grep", "egrep", "rg", "ls", "fd", "git"}
 XARGS_OPTS_WITH_VALUE = {"-n", "-I", "-i", "-L", "-l", "-P", "-d", "-E", "-e", "-s", "-J", "-R", "-a"}
 RAW_WORD = re.compile(r"(^|[\s/'\"=])raw(/|$|[\s'\"])")
@@ -1033,6 +1034,8 @@ def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import common
     prog = common.program()
+    if prog == "hermes":  # no tool-call layer for Hermes; never mark the guard alive there
+        return
     data = common.read_event()
     common.mark_alive(prog, "guard")
     pol = Policy(common.ROOT)

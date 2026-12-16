@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Shared helpers for the project's hooks — one copy for Claude Code, Codex and Qwen Code.
+"""Shared helpers for the project's hooks — one copy for Claude Code, Codex, Qwen Code and Hermes.
 
-Every hook is called as `python3 hooks/<name>.py --program claude|codex|qwen` from that program's own
-settings (.claude/settings.json, .codex/hooks.json, .qwen/settings.json). The project root is the folder
+Every hook is called as `python3 hooks/<name>.py --program claude|codex|qwen|hermes` from that program's own
+settings (.claude/settings.json, .codex/hooks.json, .qwen/settings.json) or, in Hermes, from the project's plugin
+.hermes/plugins/konstruktor-hooks/ (start.py and consent.py only). The project root is the folder
 above hooks/ (where this file lives), not the event's cwd. A hook prints at most one JSON object on stdout
 and nothing on stderr: Codex drops plain text that starts with "[", Qwen shows stderr to the human — so under
 Qwen a hook always prints exactly one object ({} when it has nothing to say). The JSON is ASCII only: a Windows
@@ -17,7 +18,7 @@ sys.dont_write_bytecode = True
 os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HOOKS)
-PROGRAMS = ("claude", "codex", "qwen")
+PROGRAMS = ("claude", "codex", "qwen", "hermes")
 _emitted = []
 
 
@@ -26,7 +27,7 @@ def program():
     args = sys.argv[1:]
     name = args[args.index("--program") + 1] if "--program" in args and args.index("--program") + 1 < len(args) else ""
     if name not in PROGRAMS:
-        log_error("unknown", "%s called without --program claude|codex|qwen" % os.path.basename(sys.argv[0]))
+        log_error("unknown", "%s called without --program claude|codex|qwen|hermes" % os.path.basename(sys.argv[0]))
         sys.exit(0)
     if name == "qwen":
         atexit.register(_qwen_answer)
@@ -159,7 +160,7 @@ def deny(reason):
 
 def program_file(prog, loc=None):
     """Path of the program's environment file, as the agent should read it."""
-    name = {"claude": "claude-code", "codex": "codex", "qwen": "qwen-code"}[prog]
+    name = {"claude": "claude-code", "codex": "codex", "qwen": "qwen-code", "hermes": "hermes"}[prog]
     folder = "environment" if (loc or locale()) == "en" else "среда"
     return "methodology/%s/%s.md" % (folder, name)
 

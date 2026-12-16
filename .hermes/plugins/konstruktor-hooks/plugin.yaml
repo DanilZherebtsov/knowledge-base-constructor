@@ -1,0 +1,7 @@
+name: konstruktor-hooks
+version: "1.0.0"
+description: "The project's checks (hooks/) in Hermes: turns Hermes events into the events hooks/start.py and hooks/consent.py understand."
+author: "knowledge-base-constructor"
+provides_hooks:
+  - pre_llm_call
+  - post_compaction
