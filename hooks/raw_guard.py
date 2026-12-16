@@ -8,7 +8,9 @@ listings (find, grep -l, ls) feeding a destructive command are run dry to see wh
 AGENTS.md stays the main line, this is the seatbelt. Also denies a shell command whose embedded text (here-document)
 holds a line equal to its delimiter: the shell would run the rest of the text as commands. Only ever answers "deny"; any failure of the hook lets the
 call through. Layout: the policy is separate from the event layers (Claude Code, Qwen Code, Codex tool calls -> operations);
-called as `python3 hooks/raw_guard.py --program claude|codex|qwen` (not wired in Hermes: does nothing there); the project root is the folder above hooks/."""
+called as `python3 hooks/raw_guard.py --program claude|codex|qwen` (not wired in Hermes: does nothing there); the project root is the folder above hooks/.
+When the guard lets a call through, main() hands what it would change to the wiki hint (hooks/wiki_hint.py), also
+without raw/; the functions above print nothing (an outside executor imports them)."""
 import glob, json, os, re, shlex, shutil, subprocess, sys, unicodedata
 
 NOTE_DIRS = ("из-чата", "from-chat")
@@ -1038,13 +1040,31 @@ def main():
         return
     data = common.read_event()
     common.mark_alive(prog, "guard")
-    pol = Policy(common.ROOT)
-    if not os.path.isdir(pol.raw):
+    try:  # the wiki hint rides on the guard's parse (hooks/wiki_hint.py); without it the guard works as before
+        import wiki_hint
+        pol = wiki_hint.recorder_class(Policy)(common.ROOT)
+    except Exception:
+        wiki_hint, pol = None, Policy(common.ROOT)
+    has_raw = os.path.isdir(pol.raw)
+    if not has_raw and wiki_hint is None:
         return
     try:
         {"claude": check_claude_event, "qwen": check_qwen_event, "codex": check_codex_event}[prog](pol, data)
     except Denied as d:
-        common.deny(deny_message(pol, d))
+        if has_raw:
+            common.deny(deny_message(pol, d))
+            return
+    except Exception:
+        if has_raw:
+            raise
+        return
+    if wiki_hint is not None:
+        try:
+            text = wiki_hint.hint(prog, data, pol.changed, common.ROOT)
+            if text:
+                common.deny(text)
+        except Exception as ex:
+            common.log_error(prog, "wiki_hint: %r" % (ex,))
 
 
 if __name__ == "__main__":
