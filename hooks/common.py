@@ -177,6 +177,56 @@ def run(main):
     sys.exit(0)
 
 
+RULES_FORMAT = 1
+_rules = []
+FLAGS = {"I": re.I, "M": re.M, "S": re.S}
+RULES_BROKEN = ("[checks] hooks/rules.json is missing or broken, so the service lines before your turns are off. Follow "
+                "AGENTS.md (after a context compaction, re-read it and STATE.md). Tell the human once in this chat, in "
+                "one line, that the reminders are off until maintenance restores the file.")
+
+
+NEEDED = ("consent.no", "consent.lines.consent", "consent.lines.one_answer", "consent.sources.text", "consent.sources.marks.ru",
+          "consent.sources.marks.en", "consent.sources.para.ru", "consent.sources.para.en", "consent.auto",
+          "consent.mode_on_phrases", "consent.mode_off", "consent.mode_words.ru", "consent.mode_words.en",
+          "consent.mode_off_note", "consent.mode_on_note", "consent.mode_on_failed", "consent.simpler_words",
+          "consent.plain.plain", "consent.plain.with_selection", "start.threshold_days", "start.compaction_note",
+          "start.freshness_header", "start.lint_stale", "start.lint_never", "start.state_stale", "start.log_dated",
+          "start.log_lint", "start.state_updated", "judge.cap", "judge.fails_off", "judge.mem", "judge.offer_strip",
+          "judge.verdict", "judge.separator", "judge.question_lang.ru", "judge.question_lang.other", "judge.question",
+          "judge.notes.ru.found", "judge.notes.ru.failed", "judge.notes.ru.off", "judge.notes.en.found",
+          "judge.notes.en.failed", "judge.notes.en.off")
+
+
+def rules():
+    """hooks/rules.json — the texts, patterns and thresholds of the checks (its own `about` says how). Read once per run.
+    A missing or unreadable file, another schema number, a needed field missing or a pattern that does not compile
+    raises: the caller says RULES_BROKEN or stays silent."""
+    if not _rules:
+        with open(os.path.join(HOOKS, "rules.json"), encoding="utf-8-sig") as f:  # a Windows editor may add a BOM
+            r = json.load(f)
+        if not isinstance(r, dict) or r.get("format") != RULES_FORMAT:
+            raise ValueError("hooks/rules.json: schema %r, expected %d" % (r.get("format") if isinstance(r, dict) else None,
+                                                                          RULES_FORMAT))
+        for path in NEEDED:
+            v = r
+            for k in path.split("."):
+                if not isinstance(v, dict) or k not in v:
+                    raise ValueError("hooks/rules.json: no %s" % path)
+                v = v[k]
+            if isinstance(v, dict) and "pattern" in v:
+                rx(v)
+        _rules.append(r)
+    return _rules[0]
+
+
+def rx(spec):
+    """A {"pattern", "flags"} field of rules.json as a compiled pattern."""
+    f = 0
+    for letter in spec.get("flags", []):
+        f |= FLAGS[letter]
+    return re.compile(spec["pattern"], f)
+
+
 def human_text(event):
     """The human's message from a UserPromptSubmit event, without the IDE context blocks VS Code prepends."""
     p = event.get("prompt")

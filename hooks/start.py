@@ -7,8 +7,9 @@
 4. After a compaction (`source == "compact"`): re-ground in the project's files, not in the summary.
 
 Model-facing English; the agent speaks to the human in their language. Identical in the RU and EN editions.
+Texts, patterns and the threshold of items 3–4 live in hooks/rules.json; without it items 3–4 give way to one line saying so.
 Always one JSON object (additionalContext) — the program line is always there."""
-import os, re, sys
+import os, sys
 from datetime import date, datetime
 
 sys.dont_write_bytecode = True
@@ -16,24 +17,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 import env_check  # noqa: E402
 
-THRESHOLD_DAYS = 7  # keep in sync with the AGENTS.md discipline and the STATE freshness trigger
-
 
 def compaction_note():
-    lines = [
-        "[context was just compacted] Everything said before this point was replaced by a summary. Detail is gone — "
-        "including where exactly the work stopped. Before continuing, re-ground in the project's files rather than in "
-        "recollection, and do not reconstruct from the summary what is written down:",
-        "- AGENTS.md — the project's rules (re-read the parts the current task touches).",
-        "- STATE.md — where we stopped, what is in progress, what comes next.",
-        "- The open unit of work (its spec / task file), if one is active.",
-        "- A long pass in flight — find its progress journal under tmp/<run>/ (not tmp/knowledge-check/): the pass "
-        "STATE.md lists as in progress, or the journal whose first line (the task in the human's words) matches the "
-        "work. Several match — ask which; none matches — there is no pass to resume, continue from STATE.md and the "
-        "open unit of work. Resume from the journal: items already done are NOT redone, failures stay on the failures list.",
-    ]
-    lines.append("Say nothing about this note as such; just continue the work grounded in what you read.")
-    return "\n".join(lines)
+    return "\n".join(common.rules()["start"]["compaction_note"])
 
 
 def parse_date(token):
@@ -50,7 +36,7 @@ def log_dates(only_lint):
     path = os.path.join(common.ROOT, "wiki", "log.md")
     if not os.path.isfile(path):
         return []
-    pat = re.compile(r"^##\s*\[(\d{4}-\d{2}-\d{2})\]" + (r"\s+lint(?:\s|\||$)" if only_lint else ""))
+    pat = common.rx(common.rules()["start"]["log_lint" if only_lint else "log_dated"])
     out = []
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
@@ -65,7 +51,7 @@ def state_updated():
     path = os.path.join(common.ROOT, "STATE.md")
     if not os.path.isfile(path):
         return None
-    pat = re.compile(r"^_(?:Обновлено|Updated):\s*([0-9.\-]+)_")
+    pat = common.rx(common.rules()["start"]["state_updated"])
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             m = pat.search(line)
@@ -75,22 +61,20 @@ def state_updated():
 
 
 def freshness():
-    today, out = date.today(), []
+    r = common.rules()["start"]
+    today, out, days = date.today(), [], r["threshold_days"]
     lint = log_dates(True)
     if lint:
         age = (today - max(lint)).days
-        if age > THRESHOLD_DAYS:
-            out.append("- Maintenance (the `lint` operation): last full run was %d days ago (threshold %d). Offer to run it."
-                       % (age, THRESHOLD_DAYS))
+        if age > days:
+            out.append(r["lint_stale"] % {"age": age, "threshold": days})
     else:
         first = log_dates(False)
-        if first and (today - first[0]).days > THRESHOLD_DAYS:
-            out.append("- Maintenance (the `lint` operation) has not run yet; the project was started %d days ago "
-                       "(threshold %d). Offer to run it." % ((today - first[0]).days, THRESHOLD_DAYS))
+        if first and (today - first[0]).days > days:
+            out.append(r["lint_never"] % {"age": (today - first[0]).days, "threshold": days})
     sd = state_updated()
-    if sd and (today - sd).days > THRESHOLD_DAYS:
-        out.append("- STATE.md: last updated %d days ago (threshold %d). Ask what changed / offer to refresh it."
-                   % ((today - sd).days, THRESHOLD_DAYS))
+    if sd and (today - sd).days > days:
+        out.append(r["state_stale"] % {"age": (today - sd).days, "threshold": days})
     return out
 
 
@@ -112,17 +96,20 @@ def main():
                       "with what to do, then carry on with their request as usual. Hold off on the task only where an item "
                       "itself says not to take one on:\n"
                       + "\n".join("- " + p for p in problems))
-    if event.get("source") == "compact":
-        blocks.append(compaction_note())
+    try:  # everything read from hooks/rules.json; the program line and the environment check above stay without it
+        r = common.rules()["start"]
+        more = [compaction_note()] if event.get("source") == "compact" else []
+    except Exception as ex:  # at a session start the environment check says it; after a compaction — this line
+        common.log_error(prog, "start: rules: %r" % ex)
+        more, r = ([common.RULES_BROKEN] if event.get("source") == "compact" else []), None
+    blocks += more
     try:
-        stale = freshness()
+        stale = freshness() if r else []
     except Exception as ex:  # a broken STATE.md or log must not take the environment line with it
         common.log_error(prog, "start: freshness: %s" % type(ex).__name__)
         stale = []
     if stale:
-        blocks.append("[start-of-session freshness check] These project-maintenance items are past threshold. In your FIRST "
-                      "reply, in the user's language, briefly surface ONLY these and offer to act — do not stay silent, do "
-                      "not list what is fine. If the user declines, drop it.\n" + "\n".join(stale))
+        blocks.append(r["freshness_header"] + "\n" + "\n".join(stale))
     common.context("SessionStart", "\n\n".join(blocks))
 
 

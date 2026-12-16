@@ -1,0 +1,202 @@
+{
+  "format": 1,
+  "about": {
+    "what": "Texts, patterns, thresholds and formats of the project's checks hooks/consent.py, hooks/start.py, hooks/judge.py. The checks read this file; an outside executor may read it too. The logic stays in hooks/*.py of the same version — they are the reference for how each field is used.",
+    "path": "hooks/rules.json — the same path in every version, the same file in both editions.",
+    "format": "\"format\" is the schema number. New fields never break an older reader. Removing or renaming a field, changing its meaning or its set of placeholders — only with a new schema number. A reader that does not know the number, or finds a field it needs missing, treats the file as broken: applies nothing from it and tells the human so.",
+    "patterns": "{\"pattern\", \"flags\"}: Python re syntax; flags are letters of re flags (I, M, S).",
+    "placeholders": {
+      "consent.auto": [
+        "words",
+        "since",
+        "section"
+      ],
+      "consent.sources.text": [
+        "said",
+        "inference",
+        "advice",
+        "general",
+        "para"
+      ],
+      "consent.mode_off_note": [
+        "today",
+        "off_line"
+      ],
+      "consent.mode_on_note": [
+        "off",
+        "today",
+        "on_line"
+      ],
+      "start.lint_stale": [
+        "age",
+        "threshold"
+      ],
+      "start.lint_never": [
+        "age",
+        "threshold"
+      ],
+      "start.state_stale": [
+        "age",
+        "threshold"
+      ],
+      "judge.question": [
+        "lang",
+        "human",
+        "reply"
+      ],
+      "judge.notes.*.found": [
+        "what"
+      ]
+    },
+    "placeholders_how": "Only the fields listed in placeholders are texts with placeholders: they are formatted with Python %-formatting and a mapping (%(name)s, %(name)d; a literal % is %%). Every other string is used as it is.",
+    "language": {
+      "edition": "consent.sources.para, consent.mode_words — by the edition: line 3 of AGENTS.md («**Версия:**» → ru, «**Version:**» → en).",
+      "text": "consent.sources.marks — by the human's last message; judge.notes, judge.question_lang — by the human's last message together with the reply. ru when that text has a Cyrillic letter, otherwise en / other."
+    },
+    "offer_strip": "judge.offer_strip is removed from a reply before looking for an offer to save: link targets and bracketed paths into wiki/ or raw/ (sources after facts) are not a mention of the wiki.",
+    "coupled": "Numbers written into texts change together with their threshold: judge.notes.*.off says \"three times\" for judge.fails_off; start.threshold_days is also written in AGENTS.md (maintenance and STATE.md freshness) and changes only together with it.",
+    "normalized": "consent.mode_on_phrases and consent.simpler_words are kept normalized: lower case, single spaces, no signs at the ends.",
+    "encoding": "UTF-8, no \\u escapes; readers accept a byte-order mark.",
+    "changelog": "A CHANGELOG.md entry of a version that changes this file has the item «Тексты проверок» / «Check texts» with the schema number."
+  },
+  "consent": {
+    "no": {
+      "pattern": "^\\W*(нет,? не надо|нет|не надо|не нужно|не записывай|не сохраняй|no|nope|not needed|skip it|don['’]?t save(?: it)?|don['’]?t record(?: it)?)(?:\\W+(?:спасибо|thanks|thank you))?\\W*$",
+      "flags": [
+        "I"
+      ]
+    },
+    "lines": {
+      "consent": "[consent check] Write to the wiki only after the human explicitly says yes to your offer to save; an on-topic reply is not a yes. Project memory is the wiki/ folder via ingest, not the program's built-in memory. An unanswered offer is not a refusal, but do not repeat it every turn: at most one reminder per chat, in the reply that wraps up, with no reproach; you may extend a pending offer only when new facts appear. Routine code changes you just made are not worth offering.",
+      "one_answer": "[one answer, one question] A yes answers only a question you actually asked and never carries over to one you did not ask; if several of your questions are open and the reply does not say which, say how you took it, and do nothing irreversible, no wiki write and no overwrite until the human answers that one."
+    },
+    "sources": {
+      "text": "[sources] After a fact from the human's documents or project: its source in square brackets — a file or wiki page you opened in this conversation, command output, %(said)s for the human's own words. Your own inference: %(inference)s; advice: %(advice)s; general knowledge: %(general)s. No marks on your own actions or on texts for others. Search only for what the answer needs, with replacements and conflicts on the subject: the wiki, then raw/ — text copies (*.текст.md / *.text.md) and text files first, no copy — the original; not found — say where you looked. Leave out side facts about the project you have not read in this conversation. A fact from a copy the agent recognized (photo, scan): say so in its source mark. The rule: AGENTS.md, «%(para)s».",
+      "marks": {
+        "ru": {
+          "said": "[со слов]",
+          "inference": "[мой вывод]",
+          "advice": "[моя рекомендация]",
+          "general": "[общее знание]"
+        },
+        "en": {
+          "said": "[as you said]",
+          "inference": "[my inference]",
+          "advice": "[my recommendation]",
+          "general": "[general knowledge]"
+        }
+      },
+      "para": {
+        "ru": "Факт, вывод, совет — с пометкой",
+        "en": "Fact, inference, advice — marked"
+      }
+    },
+    "auto": "[consent check] Automatic wiki saving is on for this program in this project folder (the human said «%(words)s» on %(since)s). Material from outside — files in input/ or raw/, documents the human pasted as received — write it yourself and report after; everything the «%(section)s» section of methodology/ingest.md lists as waiting still waits. Knowledge from the conversation, query write-back, ADRs, principles, merging or splitting pages — only after the human's explicit yes to your offer; an on-topic reply is not a yes. If the human objects to writing without asking, from that message on ask first and write {\"mode\": \"off\"} to tmp/knowledge-check/<program>/saving-mode.json; never write \"auto\" there yourself. If no human is in this conversation (a scheduled or headless run) and its task does not directly say to record into the wiki, write nothing to the wiki. Project memory is the wiki/ folder via ingest, not the program's built-in memory. An unanswered offer is not a refusal, but do not repeat it every turn: at most one reminder per chat, in the reply that wraps up, with no reproach. Routine code changes you just made are not worth offering.",
+    "mode_on_phrases": [
+      "пополняй память сам",
+      "save to memory yourself"
+    ],
+    "mode_off": {
+      "pattern": "снова\\s+спрашивай\\s+меня|не\\s+пополняй(?:\\s+память)?\\s+сам|\\bask\\s+me\\s+again\\b|\\b(?:don['’]?t|do\\s+not|never|stop)\\s+sav(?:e|ing)\\s+(?:to\\s+memory\\s+)?yourself\\b",
+      "flags": [
+        "I"
+      ]
+    },
+    "mode_words": {
+      "ru": {
+        "section": "Режим пополнения",
+        "off": "снова спрашивай меня",
+        "on_line": "настройка | пополнение: автоматическое",
+        "off_line": "настройка | пополнение: с подтверждением"
+      },
+      "en": {
+        "section": "Saving mode",
+        "off": "ask me again",
+        "on_line": "setup | saving: automatic",
+        "off_line": "setup | saving: with confirmation"
+      }
+    },
+    "mode_off_note": "[saving mode] The human turned automatic wiki saving off: from this message on, write to the wiki only after their yes. Confirm it in one line and add «## [%(today)s] %(off_line)s» to wiki/log.md.",
+    "mode_on_note": "[saving mode] The human just turned on automatic wiki saving for this program. Confirm in one line what it means: material from outside you will write yourself and report after; a mistake they point out you fix; «%(off)s» brings the questions back. If a human is in this conversation, add «## [%(today)s] %(on_line)s» to wiki/log.md.",
+    "mode_on_failed": "[saving mode] The human asked to turn on automatic wiki saving, but the project check could not save the setting: tell them in one line that it is not on and you keep asking before writing.",
+    "simpler_words": [
+      "проще",
+      "simpler"
+    ],
+    "plain": {
+      "plain": "[plain] The human's whole message is «проще»/\"simpler\": rewrite your last substantive reply (not a service line) simpler and shorter — same facts, decisions and questions; you may explain a word or give an example, but add no new facts or decisions. If that reply offered «проще»/\"simpler\" as an option, it is the answer. If it was a pre-work understanding check, a plan or a shown result (mockup, document, draft for others), ask in one phrase what to simplify: the message or the thing itself.",
+      "with_selection": "[plain] The human's whole message is «проще»/\"simpler\": rewrite your last substantive reply (not a service line) simpler and shorter — same facts, decisions and questions; you may explain a word or give an example, but add no new facts or decisions. If that reply offered «проще»/\"simpler\" as an option, it is the answer. If it was a pre-work understanding check, a plan or a shown result (mockup, document, draft for others), or the human selected text in the editor, ask in one phrase what to simplify: the message, the thing itself or the selection."
+    }
+  },
+  "start": {
+    "threshold_days": 7,
+    "compaction_note": [
+      "[context was just compacted] Everything said before this point was replaced by a summary. Detail is gone — including where exactly the work stopped. Before continuing, re-ground in the project's files rather than in recollection, and do not reconstruct from the summary what is written down:",
+      "- AGENTS.md — the project's rules (re-read the parts the current task touches).",
+      "- STATE.md — where we stopped, what is in progress, what comes next.",
+      "- The open unit of work (its spec / task file), if one is active.",
+      "- A long pass in flight — find its progress journal under tmp/<run>/ (not tmp/knowledge-check/): the pass STATE.md lists as in progress, or the journal whose first line (the task in the human's words) matches the work. Several match — ask which; none matches — there is no pass to resume, continue from STATE.md and the open unit of work. Resume from the journal: items already done are NOT redone, failures stay on the failures list.",
+      "Say nothing about this note as such; just continue the work grounded in what you read."
+    ],
+    "freshness_header": "[start-of-session freshness check] These project-maintenance items are past threshold. In your FIRST reply, in the user's language, briefly surface ONLY these and offer to act — do not stay silent, do not list what is fine. If the user declines, drop it.",
+    "lint_stale": "- Maintenance (the `lint` operation): last full run was %(age)d days ago (threshold %(threshold)d). Offer to run it.",
+    "lint_never": "- Maintenance (the `lint` operation) has not run yet; the project was started %(age)d days ago (threshold %(threshold)d). Offer to run it.",
+    "state_stale": "- STATE.md: last updated %(age)d days ago (threshold %(threshold)d). Ask what changed / offer to refresh it.",
+    "log_dated": {
+      "pattern": "^##\\s*\\[(\\d{4}-\\d{2}-\\d{2})\\]",
+      "flags": []
+    },
+    "log_lint": {
+      "pattern": "^##\\s*\\[(\\d{4}-\\d{2}-\\d{2})\\]\\s+lint(?:\\s|\\||$)",
+      "flags": []
+    },
+    "state_updated": {
+      "pattern": "^_(?:Обновлено|Updated):\\s*([0-9.\\-]+)_",
+      "flags": []
+    }
+  },
+  "judge": {
+    "cap": 3,
+    "fails_off": 3,
+    "mem": {
+      "pattern": "памят\\w*\\s+проекта|project memory|\\bвик[иуеа]\\b|\\bwiki\\b",
+      "flags": [
+        "I"
+      ]
+    },
+    "offer_strip": {
+      "pattern": "\\((?:wiki|raw)/[^)\\n]*\\)|\\[(?:wiki|raw)/[^\\]\\n]*\\]",
+      "flags": []
+    },
+    "verdict": {
+      "pattern": "^(?:[\\w ]{0,20}:\\s*)?(OK|BLOCK)\\b",
+      "flags": [
+        "I"
+      ]
+    },
+    "separator": {
+      "pattern": "^[ \\t*_>]*(Остальное\\s*[—–-]+\\s*решать сейчас не нужно|The rest\\s*[—–-]+\\s*no decision needed now)",
+      "flags": [
+        "I",
+        "M"
+      ]
+    },
+    "question_lang": {
+      "ru": "Russian",
+      "other": "the human's language"
+    },
+    "question": "You are an automatic check for a project that keeps a knowledge base (wiki). Below are the human's last message and the assistant reply just sent. Should the reply be followed by a one-line offer to save something to the knowledge base?\nAnswer BLOCK only if BOTH hold: (1) the exchange reached closure - the request is answered or solved, a conclusion was reached, or something new was discovered; (2) it produced knowledge the project will need again beyond this conversation: a decision the human made; a fact about the project or the outside world established here (price, deadline, contact, how an external program or service behaves, a data format); a confirmed non-obvious cause of a failure; a correction by the human about how things are done here.\nAnswer OK if the info is one-off and unrelated to the project, it is only a wording or draft edit, it is a routine code change, it only restates what the project's own files or code already say (the file itself is the source), it is only the assistant's own recommendation or plan, it is what the reply says was already written to the knowledge base (other knowledge from this exchange still counts), or nothing new was learned. How an external program, service or system behaves (for example, the encoding or format another system exports) DOES count, even if it was found by reading a project file.\nAnswer with exactly one line: OK - or - BLOCK: <the knowledge in a few words, in %(lang)s>.\n\nHUMAN:\n%(human)s\n\nREPLY:\n%(reply)s",
+    "notes": {
+      "ru": {
+        "found": "Проверка памяти проекта: стоит сохранить «%(what)s». Предложи это человеку одной строкой; записывать — только после его «да». Уже предлагал или он отказался — ничего не добавляй.",
+        "failed": "Проверка памяти проекта не смогла выполниться. Скажи человеку одной строкой: в этом чате я могу не предложить сохранить важное — пусть скажет «запомни это». Больше об этом не пиши.",
+        "off": "Проверка памяти проекта не смогла выполниться три раза подряд и отключилась в этой программе. Скажи человеку одной строкой: автоматических подсказок сохранить больше не будет — если что-то важно, пусть скажет «запомни это»; включить обратно — «включи проверку памяти»."
+      },
+      "en": {
+        "found": "Project-memory check: worth saving '%(what)s'. Offer it to the human in one line; write only after their yes. Already offered or declined - add nothing.",
+        "failed": "The project-memory check could not run. Tell the human in one line that in this chat you may miss offering to save something important - they can say 'remember this'. Do not mention it again.",
+        "off": "The project-memory check failed three times in a row and switched itself off in this program. Tell the human in one line: no more automatic offers to save - say 'remember this' when something matters; 'turn the memory check back on' to re-enable."
+      }
+    }
+  }
+}

@@ -6,18 +6,26 @@ model is called only when needed. The human's message and their answer to a pend
 (tmp/knowledge-check/<program>/turn.json) — no program's session log is parsed. Every call leaves a dated line in
 tmp/knowledge-check/<program>/log.txt. A failure is told to the human once per chat; three failures in a row switch the
 check off for this program only (tmp/knowledge-check/<program>/off). The human's «выключи проверку памяти» is the
-.knowledge-check.off file in the project root — for every program."""
+.knowledge-check.off file in the project root — for every program. The question, the notes to the agent, the patterns
+and the thresholds live in hooks/rules.json; without it the check stays silent (start.py and consent.py say so)."""
 import datetime, json, os, re, shutil, signal, subprocess, sys, tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 
-MEM = re.compile(r"памят\w*\s+проекта|project memory|\bвик[иуеа]\b|\bwiki\b", re.I)
-CAP = 3
-VERDICT = re.compile(r"^(?:[\w ]{0,20}:\s*)?(OK|BLOCK)\b", re.I)  # «OK», «BLOCK: …», also after a short label («Вердикт: BLOCK: …»)
-SEPARATOR = re.compile(r"^[ \t*_>]*(Остальное\s*[—–-]+\s*решать сейчас не нужно|The rest\s*[—–-]+\s*no decision needed now)", re.M | re.I)
+MEM = VERDICT = SEPARATOR = STRIP = None
+CAP = FAILS_OFF = 0
+J = {}
 NO_REPLY = ("", "[no response text]")
+
+
+def load():
+    """Texts, patterns and thresholds of this check from hooks/rules.json (common.rules)."""
+    global MEM, VERDICT, SEPARATOR, STRIP, CAP, FAILS_OFF, J
+    J = common.rules()["judge"]
+    MEM, VERDICT, SEPARATOR, STRIP = (common.rx(J[k]) for k in ("mem", "verdict", "separator", "offer_strip"))
+    CAP, FAILS_OFF = J["cap"], J["fails_off"]
 
 
 def asks_human(reply):
@@ -30,8 +38,9 @@ def asks_human(reply):
 
 
 def is_offer(text):
-    """An offer is a question near a mention of project memory / the wiki."""
-    text = text or ""
+    """An offer is a question near a mention of project memory / the wiki; sources after facts ([Name](wiki/…) — its
+    target, [raw/…]) are not a mention."""
+    text = STRIP.sub("", text or "")
     return any("?" in text[m.start():m.start() + 300] for m in MEM.finditer(text))
 
 
@@ -121,6 +130,10 @@ def main():
     common.mark_alive(prog, "stop")
     if d.get("stop_hook_active"):
         return
+    try:
+        load()
+    except Exception as ex:  # no texts: nothing to ask with; start.py and consent.py tell the human
+        return common.log_error(prog, "judge.rules: %r" % ex)
     if os.path.exists(os.path.join(common.ROOT, ".knowledge-check.off")):
         return
     kdir = common.state_dir(prog)
@@ -168,7 +181,7 @@ def main():
         return log("SKIP offer")
     if asks_human(reply):
         return log("SKIP question")
-    if not human.startswith("/") and re.sub(r"^\W+|\W+$", "", human).casefold() in ("проще", "simpler"):
+    if not human.startswith("/") and re.sub(r"^\W+|\W+$", "", human).casefold() in common.rules()["consent"]["simpler_words"]:
         return log("SKIP simpler")
     state_path = os.path.join(kdir, "state.json")
     try:
@@ -189,21 +202,9 @@ def main():
             pass
 
     ru = bool(re.search(r"[А-Яа-яЁё]", human + reply))
-    q = ("You are an automatic check for a project that keeps a knowledge base (wiki). Below are the human's last "
-         "message and the assistant reply just sent. Should the reply be followed by a one-line offer to save something "
-         "to the knowledge base?\nAnswer BLOCK only if BOTH hold: (1) the exchange reached closure - the request is "
-         "answered or solved, a conclusion was reached, or something new was discovered; (2) it produced knowledge the "
-         "project will need again beyond this conversation: a decision the human made; a fact about the project or the "
-         "outside world established here (price, deadline, contact, how an external program or service behaves, a data "
-         "format); a confirmed non-obvious cause of a failure; a correction by the human about how things are done here.\n"
-         "Answer OK if the info is one-off and unrelated to the project, it is only a wording or draft edit, it is a routine "
-         "code change, it only restates what the project's own files or code already say (the file itself is the source), it is "
-         "only the assistant's own recommendation or plan, it is what the reply says was already written to the knowledge "
-         "base (other knowledge from this exchange still counts), or nothing new was learned. How an external program, service or "
-         "system behaves (for example, the encoding or format another system exports) DOES count, even if it was found by "
-         "reading a project file.\nAnswer with exactly one line: OK - or - "
-         "BLOCK: <the knowledge in a few words, in " + ("Russian" if ru else "the human's language") + ">.\n\n"
-         "HUMAN:\n" + human[-2000:] + "\n\nREPLY:\n" + (reply if len(reply) <= 4000 else reply[:2000] + "\n…\n" + reply[-2000:]))
+    q = J["question"] % {"lang": J["question_lang"]["ru" if ru else "other"], "human": human[-2000:],
+                         "reply": reply if len(reply) <= 4000 else reply[:2000] + "\n…\n" + reply[-2000:]}
+    notes = J["notes"]["ru" if ru else "en"]
     try:
         verdict, err = ask_model(prog, q)
     except Exception as ex:
@@ -211,27 +212,17 @@ def main():
     if err:
         log("ERR " + err)
         state["fails"] = state.get("fails", 0) + 1
-        if state["fails"] >= 3:
+        if state["fails"] >= FAILS_OFF:
             try:
                 open(os.path.join(kdir, "off"), "w").close()
             except Exception:
                 pass
             save()
-            return block(
-                "Проверка памяти проекта не смогла выполниться три раза подряд и отключилась в этой программе. Скажи человеку "
-                "одной строкой: автоматических подсказок сохранить больше не будет — если что-то важно, пусть скажет "
-                "«запомни это»; включить обратно — «включи проверку памяти»." if ru else
-                "The project-memory check failed three times in a row and switched itself off in this program. Tell the human "
-                "in one line: no more automatic offers to save - say 'remember this' when something matters; 'turn the "
-                "memory check back on' to re-enable.")
+            return block(notes["off"])
         if not chat["told"]:
             chat["told"] = True
             save()
-            return block(
-                "Проверка памяти проекта не смогла выполниться. Скажи человеку одной строкой: в этом чате я могу не "
-                "предложить сохранить важное — пусть скажет «запомни это». Больше об этом не пиши." if ru else
-                "The project-memory check could not run. Tell the human in one line that in this chat you may miss "
-                "offering to save something important - they can say 'remember this'. Do not mention it again.")
+            return block(notes["failed"])
         return save()
     state["fails"] = 0
     if verdict.upper().startswith("BLOCK"):
@@ -241,11 +232,7 @@ def main():
         turn["offered"] = True
         save_turn()
         log("BLOCK")
-        return block(
-            ("Проверка памяти проекта: стоит сохранить «%s». Предложи это человеку одной строкой; записывать — только "
-             "после его «да». Уже предлагал или он отказался — ничего не добавляй." % what) if ru else
-            ("Project-memory check: worth saving '%s'. Offer it to the human in one line; write only after their yes. "
-             "Already offered or declined - add nothing." % what))
+        return block(notes["found"] % {"what": what})
     save()
     log(verdict)
 

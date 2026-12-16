@@ -167,6 +167,14 @@ M = {
                      "protection of the source documents in `raw/` from my edits — there is nothing to approve. I will "
                      "put them back at the next maintenance (say 'run maintenance'); after that they have to be turned "
                      "on. If you want none of this, say so and I will stop reminding."),
+    "rules_broken": ("файл с текстами моих напоминаний (`rules.json` рядом со скриптами напоминаний) не найден или повреждён: "
+                     "напоминания мне (спрашивать тебя перед записью, помечать источники, возвращаться к файлам после сжатия "
+                     "разговора) и подсказка, если я забыл предложить записать важное, сейчас не работают. Верну файл на "
+                     "ближайшей профилактике (скажи «сделай профилактику»).",
+                     "the file with the texts of my reminders (`rules.json` next to the reminder scripts) is missing or broken: "
+                     "the reminders to me (to ask you before saving, to mark sources, to go back to the files after the "
+                     "conversation is compacted) and the prompt when I forget to offer saving something important do not work "
+                     "now. I will put the file back at the next maintenance (say 'run maintenance')."),
     "migration": ("переход проекта на версию 3.0.0 не закончен — продолжи профилактику (скажи «сделай профилактику»).",
                   "the project's move to 3.0.0 is not finished — continue the maintenance (say 'run maintenance')."),
 }
@@ -532,6 +540,10 @@ def report(prog, loc, from_hook=False):
 
 def report_all(prog, loc, from_hook=False):
     out = []
+    try:
+        common.rules()
+    except Exception:
+        out.append(t("rules_broken", loc))
     if migration_unfinished() and os.path.isfile(os.path.join(common.ROOT, "hooks", "start.py")):
         out.append(t("migration", loc))
     if prog == "claude":

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """UserPromptSubmit hook: service lines before every agent turn, at the end of the context, where they are
-actually followed (consent and the reminder limit leak when they live only in AGENTS.md). Second line only when
-the human's whole message is «проще» / "simpler": rewrite the last reply simpler.
+actually followed (consent and the reminder limit leak when they live only in AGENTS.md): consent, one answer — one
+question, and [sources] (mark the source of a fact, one's own inference, advice and general knowledge). One more line
+only when the human's whole message is «проще» / "simpler": rewrite the last reply simpler. The texts and patterns live
+in hooks/rules.json; without it the check says so in one line and adds nothing else.
 
 Also keeps, for the answer check (judge.py), the human's last message and their answer to a pending offer to
 save (yes / no) — one small file per program in tmp/knowledge-check/<program>/, overwritten every turn.
@@ -18,30 +20,20 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 
-YES = re.compile(r"^\W*(да|давай|ок|окей|ok|okay|yes|yeah|yep|sure|go ahead|please do|запиши|записывай|сохрани|сохраняй|save|record)\b[^\n]{0,40}$", re.I)
-NO = re.compile(r"^\W*(нет,? не надо|нет|не надо|не нужно|не записывай|не сохраняй|no|nope|not needed|skip it|don['’]?t save(?: it)?|don['’]?t record(?: it)?)(?:\W+(?:спасибо|thanks|thank you))?\W*$", re.I)
-
-LINES = (
-    "[consent check] Write to the wiki only after the human explicitly says yes to your offer to save; "
-    "an on-topic reply is not a yes. Project memory is the wiki/ folder via ingest, not the program's built-in memory. "
-    "An unanswered offer is not a refusal, but do not repeat it every turn: at most one reminder per chat, in the reply "
-    "that wraps up, with no reproach; you may extend a pending offer only when new facts appear. Routine code changes you "
-    "just made are not worth offering.\n"
-    "[one answer, one question] A yes answers only a question you actually asked and never carries over to one you did not "
-    "ask; if several of your questions are open and the reply does not say which, say how you took it, and do nothing "
-    "irreversible, no wiki write and no overwrite until the human answers that one."
-)
+NO = OFF = None
+LINES = ""
+ON_PHRASES = SIMPLER = ()
+MODE_WORDS = {}
+C = {}
 
 
-ON_PHRASES = ("пополняй память сам", "save to memory yourself")
-OFF = re.compile(r"снова\s+спрашивай\s+меня|не\s+пополняй(?:\s+память)?\s+сам|\bask\s+me\s+again\b|"
-                 r"\b(?:don['’]?t|do\s+not|never|stop)\s+sav(?:e|ing)\s+(?:to\s+memory\s+)?yourself\b", re.I)
-MODE_WORDS = {
-    "ru": {"section": "Режим пополнения", "off": "снова спрашивай меня",
-           "on_line": "настройка | пополнение: автоматическое", "off_line": "настройка | пополнение: с подтверждением"},
-    "en": {"section": "Saving mode", "off": "ask me again",
-           "on_line": "setup | saving: automatic", "off_line": "setup | saving: with confirmation"},
-}
+def load():
+    """The texts and patterns of this check from hooks/rules.json (common.rules)."""
+    global NO, OFF, LINES, ON_PHRASES, SIMPLER, MODE_WORDS, C
+    C = common.rules()["consent"]
+    NO, OFF = common.rx(C["no"]), common.rx(C["mode_off"])
+    LINES = C["lines"]["consent"] + "\n" + C["lines"]["one_answer"]
+    ON_PHRASES, SIMPLER, MODE_WORDS = tuple(C["mode_on_phrases"]), tuple(C["simpler_words"]), C["mode_words"]
 
 
 def bare(text):
@@ -83,8 +75,7 @@ def switch_mode(prog, human):
             write_mode(prog, {"mode": "off", "since": today})
         except Exception as ex:
             common.log_error(prog, "consent.mode-off: %r" % ex)
-        return ("[saving mode] The human turned automatic wiki saving off: from this message on, write to the wiki only after "
-                "their yes. Confirm it in one line and add «## [%s] %s» to wiki/log.md." % (today, w["off_line"]))
+        return C["mode_off_note"] % {"today": today, "off_line": w["off_line"]}
     if human.startswith("/") or bare(human) not in ON_PHRASES:
         return ""
     try:
@@ -94,40 +85,25 @@ def switch_mode(prog, human):
         common.log_error(prog, "consent.mode-on: %r" % ex)
         ok = False
     if not ok:
-        return ("[saving mode] The human asked to turn on automatic wiki saving, but the project check could not save the "
-                "setting: tell them in one line that it is not on and you keep asking before writing.")
-    return ("[saving mode] The human just turned on automatic wiki saving for this program. Confirm in one line what it "
-            "means: material from outside you will write yourself and report after; a mistake they point out you fix; "
-            "«%s» brings the questions back. If a human is in this conversation, add «## [%s] %s» to wiki/log.md."
-            % (w["off"], today, w["on_line"]))
+        return C["mode_on_failed"]
+    return C["mode_on_note"] % {"off": w["off"], "today": today, "on_line": w["on_line"]}
 
 
 def auto_line(mode):
     w = MODE_WORDS[common.locale()]
-    return (
-        "[consent check] Automatic wiki saving is on for this program in this project folder (the human said «%s» on %s). "
-        "Material from outside — files in input/ or raw/, documents the human pasted as received — write it yourself and "
-        "report after; everything the «%s» section of methodology/ingest.md lists as waiting still waits. Knowledge from "
-        "the conversation, query write-back, ADRs, principles, merging or splitting pages — only after the human's explicit "
-        "yes to your offer; an on-topic reply is not a yes. If the human objects to writing without asking, from that message "
-        "on ask first and write {\"mode\": \"off\"} to tmp/knowledge-check/<program>/saving-mode.json; never write \"auto\" "
-        "there yourself. If no human is in this conversation (a scheduled or headless run) and its task does not directly "
-        "say to record into the wiki, write nothing to the wiki. "
-        "Project memory is the wiki/ folder via ingest, not the program's built-in memory. An unanswered offer is not a "
-        "refusal, but do not repeat it every turn: at most one reminder per chat, in the reply that wraps up, with no "
-        "reproach. Routine code changes you just made are not worth offering.\n" % (
-            str(mode.get("words", ""))[:200], mode.get("since", "?"), w["section"])
-        + LINES.split("\n", 1)[1])
+    return (C["auto"] % {"words": str(mode.get("words", ""))[:200], "since": mode.get("since", "?"), "section": w["section"]}
+            + "\n" + LINES.split("\n", 1)[1])
+
+
+def sources_line(human):
+    """[sources] with the marks in the human's language (Cyrillic in their message — ru) and the paragraph's name in the edition's."""
+    marks = dict(C["sources"]["marks"]["ru" if re.search(r"[А-Яа-яЁё]", human) else "en"])
+    marks["para"] = C["sources"]["para"][common.locale()]
+    return C["sources"]["text"] % marks
 
 
 def plain_line(selected):
-    return ("[plain] The human's whole message is «проще»/\"simpler\": rewrite your last substantive reply (not a service line) "
-            "simpler and shorter — same facts, decisions and questions; you may explain a word or give an example, but add no new "
-            "facts or decisions. If that reply offered «проще»/\"simpler\" as an option, it is the answer. If it was a pre-work "
-            "understanding check, a plan or a shown result (mockup, document, draft for others)"
-            + (", or the human selected text in the editor" if selected else "")
-            + ", ask in one phrase what to simplify: the message"
-            + (", the thing itself or the selection." if selected else " or the thing itself."))
+    return C["plain"]["with_selection" if selected else "plain"]
 
 
 def is_simpler(text):
@@ -138,7 +114,7 @@ def is_simpler(text):
         i += 1
     while j > i and unicodedata.category(text[j - 1])[0] not in "LN":
         j -= 1
-    return text[i:j].casefold() in ("проще", "simpler")
+    return text[i:j].casefold() in SIMPLER
 
 
 def is_echo(prog, human):
@@ -162,11 +138,31 @@ def remember(prog, event, human):
     same = prev.get("session") == sid
     offered = same and prev.get("offered", False)
     declined = same and prev.get("declined", False)
-    if offered and NO.search(human):
+    if offered and NO is not None and NO.search(human):
         declined = True
     offered = False  # an offer is answered or left unanswered by the next message; either way it no longer silences
     with open(path, "w", encoding="utf-8") as f:
         json.dump({"session": sid, "human": human[-2000:], "offered": offered, "declined": declined, "echo": ""}, f, ensure_ascii=False)
+
+
+def broken(prog, event, human):
+    """hooks/rules.json is missing or broken. Automatic saving goes off (an objection could not be heard); the human's
+    message is kept for judge.py; the one line about it goes out only on the session's first turn."""
+    try:
+        if read_mode(prog) is not None:
+            write_mode(prog, {"mode": "off", "since": datetime.date.today().isoformat()})
+    except Exception as ex:
+        common.log_error(prog, "consent.mode-off: %r" % ex)
+    try:
+        prev = json.load(open(os.path.join(common.state_dir(prog), "turn.json"), encoding="utf-8")).get("session")
+    except Exception:
+        prev = None
+    try:
+        remember(prog, event, human)
+    except Exception as ex:
+        common.log_error(prog, "consent.remember: %r" % ex)
+    if prev != str(event.get("session_id", "")):
+        common.context("UserPromptSubmit", common.RULES_BROKEN)
 
 
 def main():
@@ -182,12 +178,17 @@ def main():
     if not human or is_echo(prog, human):
         return  # the program continues on its own (after a tool result or our Stop-hook block): not the human
     try:
+        load()
+    except Exception as ex:  # no texts: keep what judge.py needs, say so on the session's first turn, change nothing else
+        common.log_error(prog, "consent.rules: %r" % ex)
+        return broken(prog, event, human)
+    try:
         extra = switch_mode(prog, human)
         mode = read_mode(prog)
     except Exception as ex:
         common.log_error(prog, "consent.mode: %r" % ex)
         extra, mode = "", None
-    text = auto_line(mode) if mode else LINES
+    text = (auto_line(mode) if mode else LINES) + "\n" + sources_line(human)
     if extra:
         text += "\n" + extra
     if is_simpler(human):
