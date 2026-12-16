@@ -555,8 +555,9 @@ def check_hermes(loc, from_hook):
     per computer); the raw/ guard and the answer check are not wired. Checked here: which file Hermes reads as the rules
     and how much of it."""
     out, root = [], common.ROOT
-    for name in (".hermes.md", "HERMES.md", "AGENTS.override.md"):  # Hermes reads the first of these instead of AGENTS.md
-        if os.path.isfile(os.path.join(root, name)):
+    for name in (".hermes.md", "HERMES.md", "AGENTS.override.md"):  # Hermes reads the first non-empty one instead of AGENTS.md
+        path = os.path.join(root, name)
+        if os.path.isfile(path) and os.path.getsize(path) > 0:  # an empty one Hermes skips (a device may plant them read-only)
             out.append(t("hermes_shadow", loc, name))
             break
     need = len(read(os.path.join(root, "AGENTS.md")))
